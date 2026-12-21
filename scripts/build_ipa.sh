@@ -19,7 +19,7 @@ xcodebuild \
   -arch arm64 \
   SYMROOT="$DERIVED" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-  build | { command -v xcpretty >/dev/null && xcpretty || cat; }
+  build | { if [ -z "${CI:-}" ] && command -v xcpretty >/dev/null; then xcpretty; else cat; fi; }
 
 APP="$DERIVED/Release-iphoneos/DrivePlay.app"
 [ -d "$APP" ] || { echo "Build output not found at $APP"; exit 1; }

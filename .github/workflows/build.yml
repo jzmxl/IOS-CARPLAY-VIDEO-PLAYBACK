@@ -1,0 +1,100 @@
+# Builds DrivePlay on a GitHub-hosted Mac, so no local Mac is needed.
+# Output: unsigned IPAs as a downloadable artifact (open the run on github.com from your
+# phone → Artifacts → DrivePlay-ipas), ready to upload to AppDB for signing.
+name: Build DrivePlay
+
+on:
+  push:
+    branches: ["claude/**", "main"]
+    paths-ignore: ["ci-logs/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # lets the job commit its build log to ci-logs/ on the same branch
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XC="$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)"
+          [ -n "$XC" ] && sudo xcode-select -s "$XC"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: cd DrivePlay && xcodegen generate
+
+      - name: Build DrivePlay (sideload)
+        id: sideload
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./scripts/build_ipa.sh DrivePlay 2>&1 | tee build-DrivePlay.log
+
+      - name: Build DrivePlayCarPlay
+        id: carplay
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./scripts/build_ipa.sh DrivePlayCarPlay 2>&1 | tee build-DrivePlayCarPlay.log
+
+      - name: Summarise errors
+        if: always()
+        run: |
+          mkdir -p ci-logs
+          {
+            echo "run: ${{ github.run_id }}  sha: ${{ github.sha }}"
+            echo "xcode: $(xcodebuild -version | tr '\n' ' ')"
+            echo "sideload: ${{ steps.sideload.outcome }}  carplay: ${{ steps.carplay.outcome }}"
+            for t in DrivePlay DrivePlayCarPlay; do
+              echo "=== $t errors ==="
+              grep -E "error:|warning: .*(deprecated|unavailable)|\*\* BUILD" "build-$t.log" | sort -u | head -150 || true
+            done
+          } > ci-logs/summary.txt
+          cat ci-logs/summary.txt
+          tail -n 300 build-DrivePlay.log > ci-logs/DrivePlay.tail.log || true
+          tail -n 300 build-DrivePlayCarPlay.log > ci-logs/DrivePlayCarPlay.tail.log || true
+          # GitHub annotations so errors show on the run page.
+          grep -hE "^/.*: error: " build-*.log | sort -u | head -50 | while IFS= read -r line; do
+            f="${line%%:*}"; rest="${line#*:}"; ln="${rest%%:*}"
+            msg="${line#*error: }"
+            echo "::error file=${f#$GITHUB_WORKSPACE/},line=${ln}::${msg}"
+          done || true
+
+      - name: Commit build log to branch
+        if: always() && github.ref != 'refs/heads/main'
+        run: |
+          git config user.name "driveplay-ci"
+          git config user.email "driveplay-ci@users.noreply.github.com"
+          git add ci-logs
+          git commit -m "CI build log for ${GITHUB_SHA::7} [skip ci]" || exit 0
+          git pull --rebase origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}" || true
+
+      - name: Upload IPAs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DrivePlay-ipas
+          path: |
+            build/*.ipa
+            build/*.entitlements
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Fail if sideload build failed
+        if: steps.sideload.outcome != 'success'
+        run: exit 1
