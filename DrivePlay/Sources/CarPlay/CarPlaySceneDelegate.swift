@@ -31,7 +31,11 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         sessionConfiguration = config
 
         var supportsVideo = false
+        #if DRIVEPLAY_SDK_CP_VIDEO
         if #available(iOS 26.4, *) { supportsVideo = config.supportsVideoPlayback }
+        #else
+        dlog("carplay", "built with an iOS SDK older than 26.4: CarPlay video API not compiled in", error: true)
+        #endif
         dlog("carplay", "template scene connected: supportsVideoPlayback=\(supportsVideo) " +
              "limitedUI=\(config.limitedUserInterfaces.rawValue) contentStyle=\(config.contentStyle.rawValue) " +
              "route=\(CapabilityProbe.describeRoute())")
@@ -106,9 +110,11 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private func makeItem(title: String, detail: String, url: URL, elapsed: Double, duration: Double) -> CPListItem {
         let item = CPListItem(text: title, detailText: detail, image: UIImage(systemName: "play.rectangle.fill"))
         item.accessoryType = .none
+        #if DRIVEPLAY_SDK_CP_VIDEO
         if #available(iOS 26.4, *) {
             item.playbackConfiguration = CarPlayVideoCompat.videoConfiguration(elapsed: elapsed, duration: duration)
         }
+        #endif
         item.handler = { [weak self] _, completion in
             MainActor.assumeIsolated {
                 dlog("carplay", "selected \(title)")
@@ -138,7 +144,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     @objc private func libraryChanged() {
         guard let root = rootList else { return }
         var supportsVideo = false
+        #if DRIVEPLAY_SDK_CP_VIDEO
         if #available(iOS 26.4, *) { supportsVideo = sessionConfiguration?.supportsVideoPlayback ?? false }
+        #endif
         root.updateSections(makeRootTemplate(supportsVideo: supportsVideo).sections)
     }
 
@@ -151,6 +159,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     }
 }
 
+// DRIVEPLAY_SDK_CP_VIDEO is set by scripts/build_ipa.sh when the iOS SDK is 26.4 or newer
+// (the SDK that introduced CPPlaybackConfiguration / supportsVideoPlayback).
+#if DRIVEPLAY_SDK_CP_VIDEO
 /// Isolates the iOS 26.4 CPPlaybackConfiguration call so the one uncertain line is easy to fix.
 ///
 /// VERIFIED (Apple docs): init(preferredPresentation:playbackAction:elapsedTime:duration:),
@@ -170,3 +181,4 @@ enum CarPlayVideoCompat {
                                        duration: duration > 0 ? CMTime(seconds: duration, preferredTimescale: 600) : .invalid)
     }
 }
+#endif
