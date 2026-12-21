@@ -1,0 +1,56 @@
+# XcodeGen spec for the DrivePlay proof of concept.
+# Generate the project with:  ./scripts/bootstrap.sh   (runs `xcodegen generate` here)
+#
+# Two app targets share every source file:
+#   DrivePlay         – no CarPlay entitlement. Signable with your current
+#                       UDID Registrations / AppDB development profile.
+#                       Tests the AirPlay-video, external-display and diagnostics paths.
+#   DrivePlayCarPlay  – adds com.apple.developer.carplay-video and the CarPlay
+#                       template scene. Only installs/launches if it is signed with a
+#                       provisioning profile that actually grants that entitlement.
+name: DrivePlay
+options:
+  bundleIdPrefix: com.driveplay
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    CODE_SIGN_STYLE: Manual
+    # Unsigned by default: AppDB (or your own codesign step) signs the IPA.
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+targetTemplates:
+  DrivePlayApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        INFOPLIST_FILE: Config/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        GENERATE_INFOPLIST_FILE: NO
+targets:
+  DrivePlay:
+    templates: [DrivePlayApp]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.driveplay.app
+        PRODUCT_NAME: DrivePlay
+        CODE_SIGN_ENTITLEMENTS: Config/DrivePlay.entitlements
+  DrivePlayCarPlay:
+    templates: [DrivePlayApp]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.driveplay.app
+        PRODUCT_NAME: DrivePlay
+        CODE_SIGN_ENTITLEMENTS: Config/DrivePlay-CarPlay.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DRIVEPLAY_CARPLAY"

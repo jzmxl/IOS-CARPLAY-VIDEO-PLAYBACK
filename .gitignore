@@ -1,0 +1,8 @@
+build/
+DrivePlay/DrivePlay.xcodeproj/
+*.ipa
+*.mobileprovision
+*.report.json
+*.profile.json
+.DS_Store
+xcuserdata/

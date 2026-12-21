@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  CarPlay video variant. This key is a *restricted* entitlement: iOS refuses to
+  install/launch the app unless the provisioning profile used to sign it also
+  contains com.apple.developer.carplay-video = true. Apple only puts it in profiles
+  of a developer team whose CarPlay Video request was approved.
+  Same entitlement set as CarTV's main binary minus its extras (verified from the IPA).
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.carplay-video</key>
+	<true/>
+</dict>
+</plist>
