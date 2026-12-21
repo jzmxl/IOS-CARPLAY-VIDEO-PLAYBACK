@@ -1,4 +1,4 @@
-run: 50903489548  sha: 96a6327deea19b1a9c4151a8ce97994e429402ca
+run: 50927719499  sha: a8a4bca5f6386650a75c7305eccf33e218be0ca7
 xcode: Xcode 26.3 Build version 17C529 
 sideload: success  carplay: failure
 === DrivePlay errors ===
