@@ -84,6 +84,10 @@ jobs:
           git pull --rebase origin "${GITHUB_REF_NAME}" || true
           git push origin "HEAD:${GITHUB_REF_NAME}" || true
 
+      - name: List outputs
+        if: always()
+        run: ls -la build/ 2>/dev/null || echo "no build output"
+
       - name: Upload IPAs
         if: always()
         uses: actions/upload-artifact@v4
