@@ -1,17 +1,6 @@
-run: 50899984807  sha: 7accf9f3a2a5df0170306346c504d06b87746501
+run: 50903489548  sha: 96a6327deea19b1a9c4151a8ce97994e429402ca
 xcode: Xcode 26.3 Build version 17C529 
-sideload: failure  carplay: failure
+sideload: success  carplay: failure
 === DrivePlay errors ===
-** BUILD FAILED **
-/Users/runner/work/IOS-CARPLAY-VIDEO-PLAYBACK/IOS-CARPLAY-VIDEO-PLAYBACK/DrivePlay/Sources/CarPlay/CarPlaySceneDelegate.swift:110:18: error: value of type 'CPListItem' has no member 'playbackConfiguration'
-/Users/runner/work/IOS-CARPLAY-VIDEO-PLAYBACK/IOS-CARPLAY-VIDEO-PLAYBACK/DrivePlay/Sources/CarPlay/CarPlaySceneDelegate.swift:141:76: error: value of type 'CPSessionConfiguration' has no member 'supportsVideoPlayback'
-/Users/runner/work/IOS-CARPLAY-VIDEO-PLAYBACK/IOS-CARPLAY-VIDEO-PLAYBACK/DrivePlay/Sources/CarPlay/CarPlaySceneDelegate.swift:165:74: error: cannot find type 'CPPlaybackConfiguration' in scope
-/Users/runner/work/IOS-CARPLAY-VIDEO-PLAYBACK/IOS-CARPLAY-VIDEO-PLAYBACK/DrivePlay/Sources/CarPlay/CarPlaySceneDelegate.swift:166:22: error: cannot find 'CPPlaybackConfiguration' in scope
-/Users/runner/work/IOS-CARPLAY-VIDEO-PLAYBACK/IOS-CARPLAY-VIDEO-PLAYBACK/DrivePlay/Sources/CarPlay/CarPlaySceneDelegate.swift:34:61: error: value of type 'CPSessionConfiguration' has no member 'supportsVideoPlayback'
+** BUILD SUCCEEDED **
 === DrivePlayCarPlay errors ===
-** BUILD FAILED **
-/Users/runner/work/IOS-CARPLAY-VIDEO-PLAYBACK/IOS-CARPLAY-VIDEO-PLAYBACK/DrivePlay/Sources/CarPlay/CarPlaySceneDelegate.swift:110:18: error: value of type 'CPListItem' has no member 'playbackConfiguration'
-/Users/runner/work/IOS-CARPLAY-VIDEO-PLAYBACK/IOS-CARPLAY-VIDEO-PLAYBACK/DrivePlay/Sources/CarPlay/CarPlaySceneDelegate.swift:141:76: error: value of type 'CPSessionConfiguration' has no member 'supportsVideoPlayback'
-/Users/runner/work/IOS-CARPLAY-VIDEO-PLAYBACK/IOS-CARPLAY-VIDEO-PLAYBACK/DrivePlay/Sources/CarPlay/CarPlaySceneDelegate.swift:165:74: error: cannot find type 'CPPlaybackConfiguration' in scope
-/Users/runner/work/IOS-CARPLAY-VIDEO-PLAYBACK/IOS-CARPLAY-VIDEO-PLAYBACK/DrivePlay/Sources/CarPlay/CarPlaySceneDelegate.swift:166:22: error: cannot find 'CPPlaybackConfiguration' in scope
-/Users/runner/work/IOS-CARPLAY-VIDEO-PLAYBACK/IOS-CARPLAY-VIDEO-PLAYBACK/DrivePlay/Sources/CarPlay/CarPlaySceneDelegate.swift:34:61: error: value of type 'CPSessionConfiguration' has no member 'supportsVideoPlayback'
