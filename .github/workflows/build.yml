@@ -27,7 +27,7 @@ jobs:
       - run: python3 -c "import plistlib;[plistlib.load(open(p,'rb')) for p in ['DrivePlay/Config/Info.plist','DrivePlay/Config/DrivePlay.entitlements','DrivePlay/Config/DrivePlay-CarPlay.entitlements']];print('plists ok')"
 
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
