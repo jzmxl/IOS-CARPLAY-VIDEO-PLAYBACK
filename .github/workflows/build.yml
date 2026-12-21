@@ -108,6 +108,22 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      # Publishes the IPA at a fixed, login-free URL:
+      # https://github.com/<owner>/<repo>/releases/download/driveplay-latest/DrivePlay-unsigned.ipa
+      - name: Publish IPA to the "driveplay-latest" release
+        if: steps.sideload.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=driveplay-latest
+          NOTES="Unsigned DrivePlay build from ${GITHUB_SHA::7} on ${GITHUB_REF_NAME} ($(date -u '+%Y-%m-%d %H:%M UTC')). Upload to AppDB to sign and install."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes "$NOTES" --prerelease
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "DrivePlay (latest build)" --notes "$NOTES" --prerelease
+          fi
+          gh release upload "$TAG" build/DrivePlay-unsigned.ipa --clobber
+
       - name: Fail if sideload build failed
         if: steps.sideload.outcome != 'success'
         run: exit 1
