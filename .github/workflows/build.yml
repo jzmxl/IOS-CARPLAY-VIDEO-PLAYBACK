@@ -17,6 +17,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Fast Linux job: checks that Actions runs at all, and validates the scripts + Info.plist.
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: for f in scripts/*.sh; do bash -n "$f"; done
+      - run: python3 -c "import plistlib;[plistlib.load(open(p,'rb')) for p in ['DrivePlay/Config/Info.plist','DrivePlay/Config/DrivePlay.entitlements','DrivePlay/Config/DrivePlay-CarPlay.entitlements']];print('plists ok')"
+
   build:
     runs-on: macos-latest
     timeout-minutes: 40
