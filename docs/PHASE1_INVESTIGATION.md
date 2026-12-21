@@ -21,8 +21,8 @@ Every finding is labelled:
    (HYPOTHESIS, strongly supported: CarTV shows "This car doesn't support AirPlay video playback" when the flag is false).
 3. **The blocker is the entitlement, not the code.** iOS only lets an app use CarPlay video when the
    provisioning profile that signed it grants `com.apple.developer.carplay-video`. Apple adds that entitlement only to an
-   **Apple Developer Program team** whose request it approves (VERIFIED: Apple docs). Your UDID Registrations profile belongs to
-   someone else's team. You cannot add entitlements to it, and AppDB cannot add them either.
+   **Apple Developer Program team** whose request it approves (VERIFIED: Apple docs). Your UDID Registrations profile (VERIFIED, §3) belongs to
+   someone else's team and grants no CarPlay keys. You cannot add entitlements to it, and AppDB cannot add them either.
 4. **There is no free, legitimate way to get `carplay-video`** that I could find. The closest viable route is your own
    Apple Developer Program membership (paid yearly) plus an approved CarPlay Video entitlement request (§4).
 5. **One free experiment is still worth running.** Build A of the proof of concept checks whether your car's video
@@ -106,22 +106,28 @@ used to bind libVLC symbols.
 
 ---
 
-## 3. Your provisioning profile
+## 3. Your provisioning profile (`Development 2.mobileprovision`): VERIFIED
 
-`Development 2.mobileprovision` was **not** in the upload. Only the IPA arrived, so I cannot verify the earlier claims yet
-(expiry 9 Nov 2027, no CarPlay keys). Run:
+Parsed with `tools/inspect_ipa.py profile` (device UDID and personal names left out here).
 
-```bash
-./scripts/inspect.sh "Development 2.mobileprovision"
-```
+| Field | Value |
+|---|---|
+| Type | iOS **development** profile (`get-task-allow = true`), not Xcode-managed, 1 provisioned device (your iPhone) |
+| Team | `Z5B9F6PC5C`: an **individual's developer team owned by the reseller**, not yours |
+| App ID | **explicit** `Z5B9F6PC5C.app.citrine8351.thunder4203` (not a wildcard) |
+| Created / expires | 9 Nov 2026 → **9 Nov 2027** (the earlier report was correct) |
+| Platforms | iOS, visionOS |
+| CarPlay keys | **none**: `carplay-video`, `carplay-audio` and every other `carplay-*` key are absent |
+| Notable grants | increased-memory-limit, extended-virtual-addressing, increased-debugging-memory-limit, app groups (5), iCloud, push (development), Network Extension (all types), HealthKit, HomeKit, Family Controls, NFC, Siri, Wi-Fi Aware, WeatherKit, Sign in with Apple, associated-domains `*`, `coremedia.hls.low-latency`, keychain groups `Z5B9F6PC5C.*` |
+| Not granted | `networking.multicast` (which CarTV has; only needed for LAN casting/SSDP discovery, not playback) |
 
-It prints the team, expiry, App ID (wildcard or explicit), device count and **every entitlement the profile grants**,
-with a CarPlay row for each CarPlay key. The DrivePlay app shows the same information on its Diagnostics tab once AppDB installs it.
-
-Expected result (HYPOTHESIS, check it with the command above): no `com.apple.developer.carplay-*` keys, and a wildcard
-App ID (`TEAMID.*`). Restricted capabilities such as CarPlay can't be put in wildcard profiles, so this profile can never carry CarPlay.
-
----
+What this means:
+- Anything AppDB signs with this profile gets **at most** the entitlements above. A `carplay-video` request in the app is
+  dropped or makes iOS refuse to launch it. So the sideload build is the only DrivePlay build that can use this profile.
+- The App ID is explicit, so AppDB will rewrite DrivePlay's bundle ID to `app.citrine8351.thunder4203`. That is harmless.
+- Only the owner of team `Z5B9F6PC5C` could ever request CarPlay for this App ID. You can't, and a reseller has no reason to.
+  This confirms §1 point 3.
+- Missing multicast only matters for Phase 3 DLNA/UPnP discovery. A Jellyfin/Emby server URL you type in works without it.
 
 ## 4. Answers to the 14 research questions
 
