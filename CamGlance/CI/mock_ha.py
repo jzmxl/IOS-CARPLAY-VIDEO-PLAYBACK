@@ -11,6 +11,7 @@ BELL, PERSON = "binary_sensor.demo_doorbell_visitor", "binary_sensor.driveway_pe
 sensors = {BELL: "off", PERSON: "off"}
 rings = [datetime.now(timezone.utc) - timedelta(minutes=95)]
 sockets, leaks = {}, []
+outage_ends = 0.0
 
 
 def iso(t): return t.isoformat()
@@ -80,6 +81,7 @@ async def set_sensor(entity, value):
 
 
 async def websocket(request):
+    if time.time() < outage_ends: return web.Response(status=503)
     ws = web.WebSocketResponse()
     await ws.prepare(request)
     await ws.send_json({"type": "auth_required", "ha_version": "2026.12.2"})
@@ -117,6 +119,12 @@ async def drop(_):
     return web.Response(text="ok")
 
 
+async def outage(request):
+    global outage_ends
+    outage_ends = time.time() + float(request.query["seconds"])
+    return await drop(request)
+
+
 async def login(request):
     if request.headers.get("Authorization"): leaks.append(request.path)
     return web.Response(text="<html>login</html>", content_type="text/html")
@@ -131,7 +139,7 @@ app.add_routes([
     web.get("/api/states", lambda r: _json(states())), web.get("/api/camera_proxy/{id}", camera),
     web.get("/api/history/period/{t}", history), web.get("/api/websocket", websocket),
     web.get("/api/frigate/notifications/{id}/thumbnail.jpg", lambda r: _pic()), web.static("/api/hls/demo", STREAM),
-    web.post("/test/ring", ring), web.post("/test/drop", drop), web.get("/login", login),
+    web.post("/test/ring", ring), web.post("/test/drop", drop), web.post("/test/outage", outage), web.get("/login", login),
     web.get("/test/leaks", lambda r: _json(leaks)), web.get("/moved", moved)])
 
 

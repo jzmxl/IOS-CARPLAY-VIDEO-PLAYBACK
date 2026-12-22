@@ -46,8 +46,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [CamGlanceTests, CamGlanceUITests]
-    name: simulator (${{ matrix.suite }})
+        include:
+          - name: widgets
+            tests: CamGlanceTests
+          - name: phone app
+            tests: CamGlanceUITests/JourneyTests/testSetupCamerasAndEvents
+          - name: drive mode
+            tests: CamGlanceUITests/JourneyTests/testDriveModeAlerts
+    name: simulator (${{ matrix.name }})
     runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
@@ -69,13 +75,16 @@ jobs:
           d=json.load(sys.stdin)['devices']
           c=[([int(x) for x in re.findall(r'\d+',r.split('iOS')[1])],v['name'],v['udid']) for r,vs in d.items() if '.iOS-' in r for v in vs if 'Pro' in v['name'] and 'iPhone' in v['name'] and 'Max' not in v['name']]
           c.sort(); print(c[-1][1],c[-1][0],file=sys.stderr); print(c[-1][2])")
-          xcrun simctl bootstatus "$ID" -b
           mkdir -p "$RUNNER_TEMP/shots"
           export TEST_RUNNER_SHOTS="$RUNNER_TEMP/shots"
           set -o pipefail
-          xcodebuild test -project CamGlance.xcodeproj -scheme CamGlance -destination "id=$ID" -derivedDataPath build/sim \
-            -only-testing:${{ matrix.suite }} -parallel-testing-enabled NO 2>&1 | tee "$RUNNER_TEMP/test.log" \
-            | grep -E "error:|warning: .*(will never|unused|deprecated)|Test Case|Test Suite .*(passed|failed)|\*\* |Executed" 
+          # Start the simulator while the code compiles.
+          xcrun simctl boot "$ID"
+          ARGS=(-project CamGlance.xcodeproj -scheme CamGlance -destination "id=$ID" -derivedDataPath build/sim)
+          xcodebuild build-for-testing "${ARGS[@]}" > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u; exit 1; }
+          echo "compiled"; xcrun simctl bootstatus "$ID" > /dev/null; echo "simulator ready"
+          xcodebuild test-without-building "${ARGS[@]}" -only-testing:"${{ matrix.tests }}" -parallel-testing-enabled NO 2>&1 | tee "$RUNNER_TEMP/test.log" \
+            | grep --line-buffered -E "error:|DIAG|Test Case|Test Suite .*(passed|failed)|\*\* |Executed" 
       - name: Print pictures into the log
         if: always()
         run: |

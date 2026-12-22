@@ -43,6 +43,7 @@ final class DriveMode: ObservableObject {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { throw DriveError.activitiesOff }
         phase = .starting
         note = nil
+        lostConnectionAt = nil
         await endLeftovers()
         state = Self.idleState
         state.cameraName = settings.cameras.filter { !$0.alertSensors.isEmpty }.map(\.name).joined(separator: ", ")

@@ -37,6 +37,9 @@ struct CameraCell: View {
         CameraTile(name: camera.name, image: image, imageDate: date, event: nil, message: message)
             .aspectRatio(16 / 9, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(message.map { "\(camera.name). \($0)" } ?? camera.name)
             .task(id: refresh) {
                 if image == nil, let old = SharedStore.latestImage(camera: camera.entityID) {
                     image = UIImage(data: old.data)

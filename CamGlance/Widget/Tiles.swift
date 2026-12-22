@@ -12,7 +12,7 @@ struct CameraTile: View {
         ZStack(alignment: .bottomLeading) {
             Color.black
             if let image {
-                Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
+                Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped().allowsHitTesting(false)
                 LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom)
             } else {
                 Image(systemName: "video.slash").font(.largeTitle).foregroundStyle(.secondary)
@@ -58,10 +58,10 @@ struct EventsTile: View {
             }
             ForEach(rows) { row in
                 HStack(spacing: 8) {
-                    EventThumb(event: row.event, image: row.image).frame(width: 38, height: 38)
+                    EventThumb(event: row.event, image: row.image).frame(width: 36, height: 36)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(row.event.title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                        Text("\(row.event.date, style: .time) \(row.event.cameraName)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text("\(row.event.date, style: .time) \(row.event.cameraName)").font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
                     }
                     Spacer(minLength: 0)
                 }

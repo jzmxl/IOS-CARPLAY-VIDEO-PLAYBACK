@@ -7,15 +7,11 @@ final class JourneyTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    func testFromSetupToADoorbellAlert() throws {
+    func testSetupCamerasAndEvents() throws {
         app.launch()
 
         // A wrong token is explained.
-        let address = app.textFields["address"]
-        XCTAssertTrue(address.waitForExistence(timeout: 60))
-        address.tap(); address.typeText("http://localhost:8123")
-        app.secureTextFields["token"].tap(); app.secureTextFields["token"].typeText("wrong")
-        app.buttons["Connect"].tap()
+        fillIn(token: "wrong")
         XCTAssertTrue(app.staticTexts["error"].waitForExistence(timeout: 30))
         shot("1-setup")
 
@@ -26,18 +22,18 @@ final class JourneyTests: XCTestCase {
         // The doorbell and driveway are suggested; the offline camera isn't.
         XCTAssertTrue(app.switches["camera.demo_doorbell_fluent"].waitForExistence(timeout: 30))
         XCTAssertEqual(app.switches["camera.demo_doorbell_fluent"].value as? String, "1")
+        XCTAssertEqual(app.switches["camera.driveway"].value as? String, "1")
         XCTAssertEqual(app.switches["camera.attic"].value as? String, "0")
         shot("2-choose")
         app.buttons["Save"].tap()
 
-        // Live video plays.
         let door = app.buttons["open-camera.demo_doorbell_fluent"]
         XCTAssertTrue(door.waitForExistence(timeout: 30))
         sleep(3)
         shot("3-cameras")
+        if !door.isHittable { diagnose(app, "camera tile can't be tapped") }
         door.tap()
-        let live = app.staticTexts["Live video"]
-        XCTAssertTrue(live.waitForExistence(timeout: 60), "video never started")
+        XCTAssertTrue(app.staticTexts["Live video"].waitForExistence(timeout: 60), "video never started")
         shot("4-live")
 
         app.tabBars.buttons["Events"].tap()
@@ -45,36 +41,84 @@ final class JourneyTests: XCTestCase {
         sleep(3)
         shot("5-events")
 
+        app.tabBars.buttons["Settings"].tap()
+        XCTAssertTrue(app.staticTexts["Add or remove cameras"].waitForExistence(timeout: 30))
+        shot("8-settings")
+        app.staticTexts["Front Door"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Front Door Visitor"].waitForExistence(timeout: 10))
+        shot("9-alerts")
+    }
+
+    func testDriveModeAlerts() throws {
+        app.launch()
+        fillIn(token: "test-token")
+        XCTAssertTrue(app.switches["camera.driveway"].waitForExistence(timeout: 30))
+        app.buttons["Save"].tap()
+        startDriveMode()
+        shot("6-drive")
+
+        // A ring reaches the Live Activity with the phone locked and the app in the background.
+        XCUIDevice.shared.press(.home)
+        lock()
+        sleep(40)
+        try post("/test/ring")
+        expectRing("7-alert", "the ring never reached the Live Activity")
+
+        // So does a ring that happens while the connection is down.
+        unlock()
+        app.activate()
+        app.buttons["Stop Drive Mode"].tap()
+        XCTAssertTrue(app.staticTexts["Off"].waitForExistence(timeout: 15))
+        startDriveMode()
+        lock()
+        try post("/test/outage?seconds=12")
+        sleep(5)
+        try post("/test/ring")
+        expectRing("7b-missed", "the ring missed during the outage was not shown")
+    }
+
+    // MARK: Steps
+
+    private func fillIn(token: String) {
+        let address = app.textFields["address"]
+        XCTAssertTrue(address.waitForExistence(timeout: 60))
+        address.tap()
+        address.typeText("http://localhost:8123")
+        app.secureTextFields["token"].tap()
+        app.secureTextFields["token"].typeText(token)
+        app.buttons["Connect"].tap()
+    }
+
+    private func startDriveMode() {
+        XCTAssertTrue(app.tabBars.buttons["Drive"].waitForExistence(timeout: 30))
         app.tabBars.buttons["Drive"].tap()
         app.buttons["Start Drive Mode"].tap()
         let allow = springboard.buttons["Allow While Using App"]
         if allow.waitForExistence(timeout: 8) { allow.tap() }
         XCTAssertTrue(app.staticTexts["Watching"].waitForExistence(timeout: 30))
-        shot("6-drive")
-
-        // With the app in the background, a real ring reaches the Live Activity.
-        XCUIDevice.shared.press(.home)
-        sleep(40)
-        try ring()
-        let alert = springboard.staticTexts["Doorbell rang"].firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 20), "the ring never reached the Live Activity")
-        shot("7-alert")
-
-        // And again after the connection drops.
-        try post("/test/drop")
-        sleep(20)
-        app.activate()
-        XCTAssertTrue(app.staticTexts["Watching"].waitForExistence(timeout: 30), "did not reconnect")
-
-        app.buttons["Stop Drive Mode"].tap()
-        XCTAssertTrue(app.staticTexts["Off"].waitForExistence(timeout: 10))
-        app.tabBars.buttons["Settings"].tap()
-        XCTAssertTrue(app.staticTexts["Shares with widgets"].waitForExistence(timeout: 10))
-        sleep(2)
-        shot("8-settings")
     }
 
-    private func ring() throws { try post("/test/ring") }
+    private func expectRing(_ name: String, _ problem: String) {
+        let ring = springboard.staticTexts["Doorbell rang"].firstMatch
+        let found = ring.waitForExistence(timeout: 45)
+        shot(name)
+        if !found { diagnose(springboard, problem) }
+        XCTAssertTrue(found, problem)
+    }
+
+    private func lock() { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
+
+    private func unlock() {
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+    }
+
+    private func diagnose(_ target: XCUIApplication, _ why: String) {
+        print("DIAG \(why)")
+        for line in target.debugDescription.split(separator: "\n").prefix(150) { print("DIAG \(line)") }
+    }
 
     private func post(_ path: String) throws {
         var r = URLRequest(url: URL(string: "http://localhost:8123\(path)")!)
