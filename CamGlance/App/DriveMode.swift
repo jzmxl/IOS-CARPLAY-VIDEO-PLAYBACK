@@ -30,7 +30,9 @@ final class DriveMode: ObservableObject {
     private var tasks: [Task<Void, Never>] = []
     private var calmDown: Task<Void, Never>?
     private var state = DriveMode.idleState
+    /// Set while a ring may have been missed: when Home Assistant was last heard from.
     private var lostConnectionAt: Date?
+    private var bellsShown: [String: Date] = [:]
 
     private static let idleState = DriveAttributes.ContentState(title: "Watching", cameraName: "", eventDate: nil, imageFile: nil,
                                                                 tinyImage: nil, isAlert: false, isConnected: true)
@@ -44,6 +46,7 @@ final class DriveMode: ObservableObject {
         phase = .starting
         note = nil
         lostConnectionAt = nil
+        bellsShown = [:]
         await endLeftovers()
         state = Self.idleState
         state.cameraName = settings.cameras.filter { !$0.alertSensors.isEmpty }.map(\.name).joined(separator: ", ")
@@ -110,9 +113,9 @@ final class DriveMode: ObservableObject {
                 let catchUp = Task { await self.catchUp(settings) }
                 let ping = Task {
                     while !Task.isCancelled {
-                        try? await Task.sleep(nanoseconds: 30_000_000_000)
+                        try? await Task.sleep(nanoseconds: 15_000_000_000)
                         if Task.isCancelled { return }
-                        do { _ = try await socket.command("ping") } catch { return await socket.close() }
+                        do { _ = try await socket.command("ping", timeout: 8) } catch { return await socket.close() }
                     }
                 }
                 defer { catchUp.cancel(); ping.cancel() }
@@ -120,7 +123,9 @@ final class DriveMode: ObservableObject {
                 for try await event in changes {
                     for change in tracker.apply(event) where gate.shouldAlert(change, now: Date()) {
                         guard let cam = settings.camera(watching: change.entityID) else { continue }
-                        let title = CameraCatalog.isBell(change.entityID) ? "Doorbell rang" : "Someone's there"
+                        let isBell = CameraCatalog.isBell(change.entityID)
+                        if isBell { bellsShown[cam.entityID] = Date() }
+                        let title = isBell ? "Doorbell rang" : "Someone's there"
                         Task { await self.alert(cam, title: title, at: Date(), settings: settings) }
                     }
                 }
@@ -128,9 +133,10 @@ final class DriveMode: ObservableObject {
                 await socket.close()
                 return await stop(note: HAError.unauthorised.errorDescription)
             } catch {}
+            let lastHeard = await socket.lastHeard
             await socket.close()
             if Task.isCancelled { return }
-            if lostConnectionAt == nil { lostConnectionAt = Date() }
+            if lostConnectionAt == nil { lostConnectionAt = lastHeard ?? Date() }
             phase = .reconnecting
             state.isConnected = false
             await push()
@@ -141,14 +147,23 @@ final class DriveMode: ObservableObject {
 
     /// After connecting, shows the latest event, and alerts for a ring missed while the connection was down.
     private func catchUp(_ settings: AppSettings) async {
-        let lostAt = lostConnectionAt
-        lostConnectionAt = nil
         state.isConnected = true
         await push()
-        if let lostAt, let ring = (try? await EventLoader.rings(settings, settings.cameras, hours: 1))?.max(by: { $0.date < $1.date }),
-           ring.date > lostAt, Date().timeIntervalSince(ring.date) < 300,
-           let cam = settings.cameras.first(where: { $0.entityID == ring.cameraID }) {
-            return await alert(cam, title: ring.title, at: ring.date, settings: settings)
+        // The time stays set until the check succeeds, so another drop part-way through can't lose the ring.
+        for _ in 0..<3 {
+            guard let lostAt = lostConnectionAt else { break }
+            if let rings = try? await EventLoader.rings(settings, settings.cameras, hours: 1) {
+                if Task.isCancelled { return }
+                lostConnectionAt = nil
+                if let ring = MissedRing.latest(rings, lastHeard: lostAt, alerted: bellsShown, now: Date()),
+                   let cam = settings.cameras.first(where: { $0.entityID == ring.cameraID }) {
+                    bellsShown[cam.entityID] = ring.date
+                    return await alert(cam, title: ring.title, at: ring.date, settings: settings)
+                }
+            } else {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                if Task.isCancelled { return }
+            }
         }
         guard let last = try? await EventLoader.recent(settings, limit: 1).first, !Task.isCancelled, !state.isAlert,
               last.date > (state.eventDate ?? .distantPast) else { return }

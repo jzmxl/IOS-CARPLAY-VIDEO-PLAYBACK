@@ -214,6 +214,28 @@ final class AlertTests: XCTestCase {
     }
 }
 
+final class MissedRingTests: XCTestCase {
+    let heard = Date(timeIntervalSince1970: 10_000)
+    func ring(_ offset: TimeInterval, _ camera: String = "camera.front") -> CamEvent {
+        CamEvent(id: "\(camera)\(offset)", cameraID: camera, cameraName: "Front", title: "Doorbell rang", date: heard.addingTimeInterval(offset), imagePath: nil, isRing: true)
+    }
+
+    func testRingAfterTheLastSignOfLifeIsMissed() {
+        // The connection died silently in a tunnel and was only noticed later.
+        XCTAssertEqual(MissedRing.latest([ring(-600), ring(4), ring(9)], lastHeard: heard, alerted: [:], now: heard.addingTimeInterval(40))?.date, ring(9).date)
+    }
+    func testRingAlreadyShownIsNotRepeated() {
+        let shown = ["camera.front": heard]
+        XCTAssertNil(MissedRing.latest([ring(-0.4)], lastHeard: heard, alerted: shown, now: heard.addingTimeInterval(40)))
+        XCTAssertNotNil(MissedRing.latest([ring(-0.4), ring(30)], lastHeard: heard, alerted: shown, now: heard.addingTimeInterval(40)))
+        XCTAssertNotNil(MissedRing.latest([ring(1, "camera.back")], lastHeard: heard, alerted: shown, now: heard.addingTimeInterval(40)))
+    }
+    func testOldRingsAreNotReplayed() {
+        XCTAssertNil(MissedRing.latest([ring(-60)], lastHeard: heard, alerted: [:], now: heard.addingTimeInterval(10)))
+        XCTAssertNil(MissedRing.latest([ring(10)], lastHeard: heard, alerted: [:], now: heard.addingTimeInterval(900)))
+    }
+}
+
 final class SetupTests: XCTestCase {
     let settings = AppSettings(server: ServerConfig(baseURL: URL(string: "https://ha.example.com")!, token: "abc"),
                                cameras: [CameraSetup(entityID: "camera.front", name: "Front", frigateCamera: "front",

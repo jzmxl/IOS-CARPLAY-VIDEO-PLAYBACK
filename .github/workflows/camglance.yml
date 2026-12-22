@@ -9,10 +9,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: camglance-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   core:
     runs-on: ubuntu-latest
@@ -102,6 +98,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    concurrency: camglance-release
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -111,6 +108,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           TAG=camglance-latest
+          NEWEST=$(gh api "repos/$GH_REPO/commits/${{ github.ref_name }}" --jq .sha)
+          [ "$NEWEST" = "$GITHUB_SHA" ] || { echo "A newer commit exists, so this build isn't published."; exit 0; }
           NOTES="Unsigned build ${{ github.run_number }} from ${GITHUB_SHA::7}. Sign and install **CamGlance.ipa**. If signing or installing fails, use **CamGlance-phone-only.ipa**, which has no widgets or Drive Mode card."
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "CamGlance (latest build)" --notes "$NOTES"
           gh release edit "$TAG" --notes "$NOTES" --prerelease

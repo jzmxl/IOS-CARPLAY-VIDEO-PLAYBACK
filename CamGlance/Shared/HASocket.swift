@@ -6,6 +6,8 @@ actor HASocket {
     private var task: URLSessionWebSocketTask?
     private var reader: Task<Void, Never>?
     private var nextID = 1
+    /// When Home Assistant last sent anything.
+    private(set) var lastHeard: Date?
     private var waiting: [Int: CheckedContinuation<JSONValue, Error>] = [:]
     private var streams: [Int: AsyncThrowingStream<JSONValue, Error>.Continuation] = [:]
 
@@ -84,6 +86,7 @@ actor HASocket {
     }
 
     private func handle(_ message: HAMessage) {
+        lastHeard = Date()
         switch message {
         case .result(let id, let value): finish(id, .success(value))
         case .failure(let id, let why): finish(id, .failure(HAError.refused(why)))

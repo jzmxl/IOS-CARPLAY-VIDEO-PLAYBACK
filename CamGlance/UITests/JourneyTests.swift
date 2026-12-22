@@ -64,17 +64,17 @@ final class JourneyTests: XCTestCase {
         try post("/test/ring")
         expectRing("7-alert", "the ring never reached the Live Activity")
 
-        // So does a ring that happens while the connection is down.
+        // So does a ring that happens after the connection has silently died, as in a tunnel.
         unlock()
         app.activate()
         app.buttons["Stop Drive Mode"].tap()
         XCTAssertTrue(app.staticTexts["Off"].waitForExistence(timeout: 15))
         startDriveMode()
         lock()
-        try post("/test/outage?seconds=12")
-        sleep(5)
+        sleep(3)
+        try post("/test/freeze")
         try post("/test/ring")
-        expectRing("7b-missed", "the ring missed during the outage was not shown")
+        expectRing("7b-missed", "the ring missed on a dead connection was not shown")
     }
 
     // MARK: Steps
@@ -100,7 +100,7 @@ final class JourneyTests: XCTestCase {
 
     private func expectRing(_ name: String, _ problem: String) {
         let ring = springboard.staticTexts["Doorbell rang"].firstMatch
-        let found = ring.waitForExistence(timeout: 45)
+        let found = ring.waitForExistence(timeout: 60)
         shot(name)
         if !found { diagnose(springboard, problem) }
         XCTAssertTrue(found, problem)

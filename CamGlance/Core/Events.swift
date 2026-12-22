@@ -55,3 +55,17 @@ public struct CamEvent: Codable, Equatable, Identifiable, Hashable, Sendable {
         return Array(unique.sorted { $0.date > $1.date }.prefix(limit))
     }
 }
+
+/// Finds a doorbell press that happened while the connection was down.
+public enum MissedRing {
+    /// - Parameters:
+    ///   - lastHeard: when Home Assistant last sent anything. A dead connection is often noticed much later.
+    ///   - alerted: when each camera's bell was last shown, so a ring seen just before the drop isn't repeated.
+    public static func latest(_ rings: [CamEvent], lastHeard: Date, alerted: [String: Date], now: Date) -> CamEvent? {
+        rings.filter { ring in
+            guard ring.date > lastHeard.addingTimeInterval(-5), now.timeIntervalSince(ring.date) < 300 else { return false }
+            guard let shown = alerted[ring.cameraID] else { return true }
+            return ring.date > shown.addingTimeInterval(5)
+        }.max { $0.date < $1.date }
+    }
+}

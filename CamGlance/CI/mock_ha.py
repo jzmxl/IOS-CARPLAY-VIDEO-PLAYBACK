@@ -11,7 +11,7 @@ BELL, PERSON = "binary_sensor.demo_doorbell_visitor", "binary_sensor.driveway_pe
 sensors = {BELL: "off", PERSON: "off"}
 rings = [datetime.now(timezone.utc) - timedelta(minutes=95)]
 sockets, leaks = {}, []
-outage_ends = 0.0
+frozen = set()
 
 
 def iso(t): return t.isoformat()
@@ -76,12 +76,11 @@ def frigate_events(cameras, limit):
 async def set_sensor(entity, value):
     sensors[entity] = value
     for ws, sub in list(sockets.items()):
-        if sub and entity in sub[1]:
+        if sub and ws not in frozen and entity in sub[1]:
             await ws.send_json({"id": sub[0], "type": "event", "event": {"c": {entity: {"+": {"s": value, "lc": time.time()}}}}})
 
 
 async def websocket(request):
-    if time.time() < outage_ends: return web.Response(status=503)
     ws = web.WebSocketResponse()
     await ws.prepare(request)
     await ws.send_json({"type": "auth_required", "ha_version": "2026.12.2"})
@@ -93,6 +92,7 @@ async def websocket(request):
     sockets[ws] = None
     async for m in ws:
         if m.type != WSMsgType.TEXT: break
+        if ws in frozen: continue
         q = json.loads(m.data)
         reply = lambda r: ws.send_json({"id": q["id"], "type": "result", "success": True, "result": r})
         if q["type"] == "ping": await ws.send_json({"id": q["id"], "type": "pong"})
@@ -119,10 +119,10 @@ async def drop(_):
     return web.Response(text="ok")
 
 
-async def outage(request):
-    global outage_ends
-    outage_ends = time.time() + float(request.query["seconds"])
-    return await drop(request)
+async def freeze(_):
+    """Open connections go silent without closing, like a phone in a tunnel. New ones work."""
+    frozen.update(sockets)
+    return web.Response(text="ok")
 
 
 async def login(request):
@@ -139,7 +139,7 @@ app.add_routes([
     web.get("/api/states", lambda r: _json(states())), web.get("/api/camera_proxy/{id}", camera),
     web.get("/api/history/period/{t}", history), web.get("/api/websocket", websocket),
     web.get("/api/frigate/notifications/{id}/thumbnail.jpg", lambda r: _pic()), web.static("/api/hls/demo", STREAM),
-    web.post("/test/ring", ring), web.post("/test/drop", drop), web.post("/test/outage", outage), web.get("/login", login),
+    web.post("/test/ring", ring), web.post("/test/drop", drop), web.post("/test/freeze", freeze), web.get("/login", login),
     web.get("/test/leaks", lambda r: _json(leaks)), web.get("/moved", moved)])
 
 
