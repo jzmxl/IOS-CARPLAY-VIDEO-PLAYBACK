@@ -131,13 +131,17 @@ final class JourneyTests: XCTestCase {
     }
 
     private func expectRing(_ name: String, _ problem: String) {
+        let sent = Date()
         let ring = text("Doorbell rang", in: springboard)
         var found = ring.waitForExistence(timeout: 30)
-        // Light up the lock screen, for the picture and in case the dark screen hid the card.
-        XCUIDevice.shared.press(.home)
-        if !found { found = ring.waitForExistence(timeout: 40) }
-        sleep(1)
         shot(name)
+        if !found {
+            // The dark screen may have hidden the card.
+            XCUIDevice.shared.press(.home)
+            found = ring.waitForExistence(timeout: 40)
+            shot(name)
+        }
+        print("DIAG \(name): found \(found) after \(Int(Date().timeIntervalSince(sent)))s, reads '\(found ? ring.label : "")'")
         XCTAssertTrue(found, problem)
     }
 
