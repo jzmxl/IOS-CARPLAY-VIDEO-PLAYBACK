@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Select newest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
-      - run: brew install --quiet xcodegen
+      - run: ./CamGlance/CI/get_xcodegen.sh
       - run: ./CamGlance/CI/build_ipa.sh
         env:
           BUILD_NUMBER: ${{ github.run_number }}
@@ -43,13 +43,18 @@ jobs:
           if-no-files-found: error
 
   simulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [CamGlanceTests, CamGlanceUITests]
+    name: simulator (${{ matrix.suite }})
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Select newest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
-      - run: brew install --quiet xcodegen
+      - run: ./CamGlance/CI/get_xcodegen.sh
       - name: Start the mock Home Assistant
         run: |
           python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" -q install aiohttp pillow
@@ -69,7 +74,7 @@ jobs:
           export TEST_RUNNER_SHOTS="$RUNNER_TEMP/shots"
           set -o pipefail
           xcodebuild test -project CamGlance.xcodeproj -scheme CamGlance -destination "id=$ID" -derivedDataPath build/sim \
-            -parallel-testing-enabled NO 2>&1 | tee "$RUNNER_TEMP/test.log" \
+            -only-testing:${{ matrix.suite }} -parallel-testing-enabled NO 2>&1 | tee "$RUNNER_TEMP/test.log" \
             | grep -E "error:|warning: .*(will never|unused|deprecated)|Test Case|Test Suite .*(passed|failed)|\*\* |Executed" 
       - name: Print pictures into the log
         if: always()
