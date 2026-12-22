@@ -30,7 +30,7 @@ A signing profile with a single fixed app ID can only hold one app at a time. In
 
 If a widget says "Open CamGlance to set up", signing removed the storage the app and widget share. In CamGlance, tap Settings › **Copy setup code**, then edit the widget and paste it.
 
-**Drive Mode:** on the **Drive** tab, tap **Start Drive Mode**, then **Send a test alert in 10 seconds** and watch the car screen. The same tab explains how to start it automatically when CarPlay connects.
+**Drive Mode:** on the **Drive** tab, tap **Start Drive Mode**, then **Send a test alert in 10 seconds** and watch the car screen. The first time, the lock screen asks **Allow Live Activities from CamGlance?** Tap **Allow**. The same tab explains how to start it automatically when CarPlay connects.
 
 ## Good to know
 
