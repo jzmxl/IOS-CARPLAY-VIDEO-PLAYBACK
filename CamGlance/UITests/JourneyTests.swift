@@ -44,22 +44,22 @@ final class JourneyTests: XCTestCase {
         shot("3-cameras")
         door.tap()
         // Pictures come first, then video takes over.
-        let pictures = app.staticTexts["Live pictures, about one a second"].waitForExistence(timeout: 15)
+        let pictures = text("Live pictures, about one a second").waitForExistence(timeout: 15)
         shot("4-pictures")
-        let playing = app.staticTexts["Live video"].waitForExistence(timeout: 40)
+        let playing = text("Live video").waitForExistence(timeout: 40)
         shot("4-live")
         XCTAssertTrue(pictures || playing, "neither pictures nor video appeared")
 
         app.tabBars.buttons["Events"].tap()
-        XCTAssertTrue(app.staticTexts["Doorbell rang"].firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(text("Doorbell rang").waitForExistence(timeout: 30))
         sleep(3)
         shot("5-events")
 
         app.tabBars.buttons["Settings"].tap()
-        XCTAssertTrue(app.staticTexts["Add or remove cameras"].waitForExistence(timeout: 30))
+        XCTAssertTrue(text("Add or remove cameras").waitForExistence(timeout: 30))
         shot("8-settings")
-        app.staticTexts["Front Door"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Front Door Visitor"].waitForExistence(timeout: 10))
+        text("Front Door").tap()
+        XCTAssertTrue(text("Front Door Visitor").waitForExistence(timeout: 10))
         shot("9-alerts")
         XCTAssertFalse(passwordPromptSeen, "iOS offered to save the token")
         XCTAssertTrue(playing, "video never started")
@@ -84,7 +84,7 @@ final class JourneyTests: XCTestCase {
         unlock()
         app.activate()
         app.buttons["Stop Drive Mode"].tap()
-        XCTAssertTrue(app.staticTexts["Off"].waitForExistence(timeout: 15))
+        XCTAssertTrue(text("Status, Off").waitForExistence(timeout: 15))
         startDriveMode()
         lock()
         sleep(3)
@@ -94,6 +94,12 @@ final class JourneyTests: XCTestCase {
     }
 
     // MARK: Steps
+
+    /// Finds text even where iOS reads a whole row as one label. "Last: ..." is an old event, not an alert.
+    private func text(_ words: String, in place: XCUIApplication? = nil) -> XCUIElement {
+        (place ?? app).descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS 'Last:'", words)).firstMatch
+    }
 
     private func fillIn(token: String) {
         let address = app.textFields["address"]
@@ -121,12 +127,16 @@ final class JourneyTests: XCTestCase {
         app.buttons["Start Drive Mode"].tap()
         let allow = springboard.buttons["Allow While Using App"]
         if allow.waitForExistence(timeout: 8) { allow.tap() }
-        XCTAssertTrue(app.staticTexts["Watching"].waitForExistence(timeout: 30))
+        XCTAssertTrue(text("Status, Watching").waitForExistence(timeout: 30))
     }
 
     private func expectRing(_ name: String, _ problem: String) {
-        let ring = springboard.staticTexts["Doorbell rang"].firstMatch
-        let found = ring.waitForExistence(timeout: 60)
+        let ring = text("Doorbell rang", in: springboard)
+        var found = ring.waitForExistence(timeout: 30)
+        // Light up the lock screen, for the picture and in case the dark screen hid the card.
+        XCUIDevice.shared.press(.home)
+        if !found { found = ring.waitForExistence(timeout: 40) }
+        sleep(1)
         shot(name)
         XCTAssertTrue(found, problem)
     }
