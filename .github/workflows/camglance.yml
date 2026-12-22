@@ -74,11 +74,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/shots"
           export TEST_RUNNER_SHOTS="$RUNNER_TEMP/shots"
           set -o pipefail
-          # Start the simulator while the code compiles.
-          xcrun simctl boot "$ID"
           ARGS=(-project CamGlance.xcodeproj -scheme CamGlance -destination "id=$ID" -derivedDataPath build/sim)
           xcodebuild build-for-testing "${ARGS[@]}" > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u; exit 1; }
-          echo "compiled"; xcrun simctl bootstatus "$ID" > /dev/null; echo "simulator ready"
+          echo "compiled"
+          # Started only now: a booting simulator makes compiling several times slower.
+          xcrun simctl bootstatus "$ID" -b > /dev/null; echo "simulator ready"
           xcodebuild test-without-building "${ARGS[@]}" -only-testing:"${{ matrix.tests }}" -parallel-testing-enabled NO 2>&1 | tee "$RUNNER_TEMP/test.log" \
             | grep --line-buffered -E "error:|DIAG|Test Case|Test Suite .*(passed|failed)|\*\* |Executed" 
       - name: Print pictures into the log

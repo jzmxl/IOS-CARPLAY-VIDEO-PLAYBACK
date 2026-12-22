@@ -18,8 +18,8 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["error"].waitForExistence(timeout: 30))
         shot("1-setup")
 
-        app.secureTextFields["token"].tap()
-        app.secureTextFields["token"].typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "test-token")
+        app.textFields["token"].tap()
+        app.textFields["token"].typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "test-token")
         app.buttons["Connect"].tap()
 
         // The doorbell and driveway are suggested; the offline camera isn't.
@@ -36,8 +36,10 @@ final class JourneyTests: XCTestCase {
         shot("3-cameras")
         if !door.isHittable { diagnose(app, "camera tile can't be tapped") }
         door.tap()
-        XCTAssertTrue(app.staticTexts["Live video"].waitForExistence(timeout: 60), "video never started")
+        let playing = app.staticTexts["Live video"].waitForExistence(timeout: 60)
         shot("4-live")
+        if !playing { diagnose(app, "video never started") }
+        XCTAssertTrue(playing, "video never started")
 
         app.tabBars.buttons["Events"].tap()
         XCTAssertTrue(app.staticTexts["Doorbell rang"].firstMatch.waitForExistence(timeout: 30))
@@ -88,8 +90,8 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(address.waitForExistence(timeout: 60))
         address.tap()
         address.typeText("http://localhost:8123")
-        app.secureTextFields["token"].tap()
-        app.secureTextFields["token"].typeText(token)
+        app.textFields["token"].tap()
+        app.textFields["token"].typeText(token)
         app.buttons["Connect"].tap()
     }
 

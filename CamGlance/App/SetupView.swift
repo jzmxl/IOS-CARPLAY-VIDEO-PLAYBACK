@@ -25,8 +25,9 @@ struct SetupView: View {
                     Text("Use the address that works when you're away from home, or the car won't be able to reach it.")
                 }
                 Section {
-                    SecureField("Paste your token", text: $token)
-                        .textContentType(.oneTimeCode) // Stops iOS offering to copy the token into Passwords.
+                    // Not a SecureField: iOS would offer to copy the token into Passwords.
+                    TextField("Paste your token", text: $token)
+                        .keyboardType(.asciiCapable).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .accessibilityIdentifier("token")
                 } header: { Text("Access token") } footer: {
                     Text("In Home Assistant, tap your name, then Security, then Long-lived access tokens, then Create token. It stays on this iPhone.")
