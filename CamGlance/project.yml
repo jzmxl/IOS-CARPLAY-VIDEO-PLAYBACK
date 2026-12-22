@@ -1,0 +1,65 @@
+name: CamGlance
+options:
+  bundleIdPrefix: com.camglance
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+targets:
+  CamGlance:
+    type: application
+    platform: iOS
+    sources: [App, Shared, Core, Widget/Tiles.swift, Assets.xcassets]
+    dependencies:
+      - target: CamGlanceWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.camglance.app
+        INFOPLIST_FILE: Config/App-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/CamGlance.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  CamGlanceWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared, Core]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.camglance.app.widget
+        INFOPLIST_FILE: Config/Widget-Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/CamGlance.entitlements
+        SKIP_INSTALL: YES
+  # Runs the widget code against the mock server, and saves pictures of what it draws.
+  CamGlanceTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/CamGlanceTests, Shared, Core, Widget/Tiles.swift, Widget/WidgetLoader.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.camglance.tests
+        INFOPLIST_FILE: Config/Tests-Info.plist
+  CamGlanceUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: CamGlance
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.camglance.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: CamGlance
+schemes:
+  CamGlance:
+    build:
+      targets:
+        CamGlance: all
+    test:
+      targets: [CamGlanceTests, CamGlanceUITests]

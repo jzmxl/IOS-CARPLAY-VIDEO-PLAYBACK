@@ -1,0 +1,103 @@
+name: CamGlance
+
+on:
+  push:
+    branches: ["claude/confident-babbage-06nki0", "main"]
+    paths: ["CamGlance/**", ".github/workflows/camglance.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: camglance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version && swift test
+        working-directory: CamGlance
+
+  ipa:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
+      - run: brew install --quiet xcodegen
+      - run: ./CamGlance/CI/build_ipa.sh
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+      - run: |
+          python3 CamGlance/CI/check_ipa.py CamGlance/build/CamGlance.ipa widgets
+          python3 CamGlance/CI/check_ipa.py CamGlance/build/CamGlance-phone-only.ipa none
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CamGlance
+          path: CamGlance/build/*.ipa
+          if-no-files-found: error
+
+  simulator:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
+      - run: brew install --quiet xcodegen
+      - name: Start the mock Home Assistant
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" -q install aiohttp pillow
+          nohup "$RUNNER_TEMP/venv/bin/python" CamGlance/CI/mock_ha.py > "$RUNNER_TEMP/mock.log" 2>&1 &
+          curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:8123/login
+      - name: Test in the simulator
+        working-directory: CamGlance
+        run: |
+          xcodegen generate --quiet
+          ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,re,sys
+          d=json.load(sys.stdin)['devices']
+          c=[([int(x) for x in re.findall(r'\d+',r.split('iOS')[1])],v['name'],v['udid']) for r,vs in d.items() if '.iOS-' in r for v in vs if 'Pro' in v['name'] and 'iPhone' in v['name'] and 'Max' not in v['name']]
+          c.sort(); print(c[-1][1],c[-1][0],file=sys.stderr); print(c[-1][2])")
+          xcrun simctl bootstatus "$ID" -b
+          mkdir -p "$RUNNER_TEMP/shots"
+          export TEST_RUNNER_SHOTS="$RUNNER_TEMP/shots"
+          set -o pipefail
+          xcodebuild test -project CamGlance.xcodeproj -scheme CamGlance -destination "id=$ID" -derivedDataPath build/sim \
+            -parallel-testing-enabled NO 2>&1 | tee "$RUNNER_TEMP/test.log" \
+            | grep -E "error:|warning: .*(will never|unused|deprecated)|Test Case|Test Suite .*(passed|failed)|\*\* |Executed" 
+      - name: Print pictures into the log
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/shots" && for f in *.png; do
+            sips -s format jpeg -s formatOptions 55 -Z 900 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "SHOT ${f%.png}"; base64 -i "${f%.png}.jpg" | fold -w 4000; echo "ENDSHOT"
+          done
+      - name: Mock server log
+        if: failure()
+        run: tail -40 "$RUNNER_TEMP/mock.log"; tail -60 "$RUNNER_TEMP/test.log"
+
+  # Only a build that passed everything gets published.
+  release:
+    needs: [core, ipa, simulator]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: CamGlance
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG=camglance-latest
+          NOTES="Unsigned build ${{ github.run_number }} from ${GITHUB_SHA::7}. Sign and install **CamGlance.ipa**. If signing or installing fails, use **CamGlance-phone-only.ipa**, which has no widgets or Drive Mode card."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "CamGlance (latest build)" --notes "$NOTES"
+          gh release edit "$TAG" --notes "$NOTES" --prerelease
+          gh release upload "$TAG" CamGlance.ipa CamGlance-phone-only.ipa --clobber
