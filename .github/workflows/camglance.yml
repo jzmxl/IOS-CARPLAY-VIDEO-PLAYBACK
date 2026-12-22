@@ -79,6 +79,14 @@ jobs:
           echo "compiled"
           # Started only now: a booting simulator makes compiling several times slower.
           xcrun simctl bootstatus "$ID" -b > /dev/null; echo "simulator ready"
+          # A freshly booted simulator keeps the Mac so busy that requests take over ten seconds. Let it settle.
+          for i in $(seq 1 24); do
+            IDLE=$(top -l 2 -n 0 -s 2 | awk '/CPU usage/{v=$7} END{print int(v)}')
+            [ "$IDLE" -ge 50 ] && break
+            sleep 5
+          done
+          echo "settled, $IDLE% idle"
+          curl -s -o /dev/null -w 'mock picture took %{time_total}s\n' -H 'Authorization: Bearer test-token' http://localhost:8123/api/camera_proxy/camera.driveway
           xcodebuild test-without-building "${ARGS[@]}" -only-testing:"${{ matrix.tests }}" -parallel-testing-enabled NO 2>&1 | tee "$RUNNER_TEMP/test.log" \
             | grep --line-buffered -E "error:|DIAG|Test Case|Test Suite .*(passed|failed)|\*\* |Executed" 
       - name: Print pictures into the log
