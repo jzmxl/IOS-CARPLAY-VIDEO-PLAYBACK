@@ -19,13 +19,15 @@ struct SetupView: View {
             Form {
                 Section {
                     TextField("https://ha.example.com", text: $address)
-                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .accessibilityIdentifier("address")
                 } header: { Text("Home Assistant address") } footer: {
                     Text("Use the address that works when you're away from home, or the car won't be able to reach it.")
                 }
                 Section {
-                    SecureField("Paste your token", text: $token).accessibilityIdentifier("token")
+                    SecureField("Paste your token", text: $token)
+                        .textContentType(.oneTimeCode) // Stops iOS offering to copy the token into Passwords.
+                        .accessibilityIdentifier("token")
                 } header: { Text("Access token") } footer: {
                     Text("In Home Assistant, tap your name, then Security, then Long-lived access tokens, then Create token. It stays on this iPhone.")
                 }

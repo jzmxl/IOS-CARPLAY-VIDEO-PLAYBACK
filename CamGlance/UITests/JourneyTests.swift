@@ -5,6 +5,9 @@ final class JourneyTests: XCTestCase {
     let app = XCUIApplication()
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
+    /// iOS must not offer to copy the Home Assistant token into Passwords.
+    private var passwordPromptSeen = false
+
     override func setUp() { continueAfterFailure = false }
 
     func testSetupCamerasAndEvents() throws {
@@ -25,7 +28,7 @@ final class JourneyTests: XCTestCase {
         XCTAssertEqual(app.switches["camera.driveway"].value as? String, "1")
         XCTAssertEqual(app.switches["camera.attic"].value as? String, "0")
         shot("2-choose")
-        app.buttons["Save"].tap()
+        save()
 
         let door = app.buttons["open-camera.demo_doorbell_fluent"]
         XCTAssertTrue(door.waitForExistence(timeout: 30))
@@ -47,13 +50,14 @@ final class JourneyTests: XCTestCase {
         app.staticTexts["Front Door"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Front Door Visitor"].waitForExistence(timeout: 10))
         shot("9-alerts")
+        XCTAssertFalse(passwordPromptSeen, "iOS offered to save the token")
     }
 
     func testDriveModeAlerts() throws {
         app.launch()
         fillIn(token: "test-token")
         XCTAssertTrue(app.switches["camera.driveway"].waitForExistence(timeout: 30))
-        app.buttons["Save"].tap()
+        save()
         startDriveMode()
         shot("6-drive")
 
@@ -87,6 +91,14 @@ final class JourneyTests: XCTestCase {
         app.secureTextFields["token"].tap()
         app.secureTextFields["token"].typeText(token)
         app.buttons["Connect"].tap()
+    }
+
+    private func save() {
+        app.buttons["Save"].tap()
+        guard app.staticTexts["Save Password?"].waitForExistence(timeout: 8) else { return }
+        passwordPromptSeen = true
+        print("DIAG iOS offered to save the token")
+        app.buttons["Not Now"].firstMatch.tap()
     }
 
     private func startDriveMode() {
