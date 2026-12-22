@@ -90,7 +90,9 @@ jobs:
           done
       - name: Mock server log
         if: failure()
-        run: tail -40 "$RUNNER_TEMP/mock.log"; tail -60 "$RUNNER_TEMP/test.log"
+        run: |
+          tail -80 "$RUNNER_TEMP/mock.log"
+          grep -E " t = " "$RUNNER_TEMP/test.log" | grep -vE "Checking|Capturing|Find the|idle" | tail -80
 
   # Only a build that passed everything gets published.
   release:

@@ -10,6 +10,14 @@ final class JourneyTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
+    /// Any failure leaves behind what was on screen.
+    override func tearDown() {
+        guard let run = testRun, run.failureCount > 0 else { return }
+        shot("failed")
+        diagnose(app, "app screen at the failure")
+        diagnose(springboard, "iOS screen at the failure")
+    }
+
     func testSetupCamerasAndEvents() throws {
         app.launch()
 
@@ -34,11 +42,9 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(door.waitForExistence(timeout: 30))
         sleep(3)
         shot("3-cameras")
-        if !door.isHittable { diagnose(app, "camera tile can't be tapped") }
         door.tap()
         let playing = app.staticTexts["Live video"].waitForExistence(timeout: 60)
         shot("4-live")
-        if !playing { diagnose(app, "video never started") }
         XCTAssertTrue(playing, "video never started")
 
         app.tabBars.buttons["Events"].tap()
@@ -92,6 +98,8 @@ final class JourneyTests: XCTestCase {
         address.typeText("http://localhost:8123")
         app.textFields["token"].tap()
         app.textFields["token"].typeText(token)
+        XCTAssertEqual(address.value as? String, "http://localhost:8123")
+        XCTAssertEqual(app.textFields["token"].value as? String, token)
         app.buttons["Connect"].tap()
     }
 
@@ -116,7 +124,6 @@ final class JourneyTests: XCTestCase {
         let ring = springboard.staticTexts["Doorbell rang"].firstMatch
         let found = ring.waitForExistence(timeout: 60)
         shot(name)
-        if !found { diagnose(springboard, problem) }
         XCTAssertTrue(found, problem)
     }
 

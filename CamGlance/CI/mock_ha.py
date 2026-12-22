@@ -1,5 +1,5 @@
 """A stand-in Home Assistant for tests. Every name and picture here is invented."""
-import asyncio, io, json, pathlib, time
+import asyncio, io, json, logging, pathlib, time
 from datetime import datetime, timedelta, timezone
 
 from aiohttp import WSMsgType, web
@@ -148,4 +148,5 @@ async def _pic(): return picture("event", (320, 320))
 
 
 if __name__ == "__main__":
-    web.run_app(app, host="0.0.0.0", port=8123)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    web.run_app(app, host="0.0.0.0", port=8123, access_log_format='%r %s %b')
