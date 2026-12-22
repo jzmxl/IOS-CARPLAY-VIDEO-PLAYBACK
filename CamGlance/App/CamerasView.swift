@@ -61,15 +61,15 @@ struct LiveView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Group {
-                if let player = live.player {
-                    PlayerView(player: player)
-                } else {
+            ZStack {
+                // Video never starts unless it already has a view, so this sits under the picture until it's moving.
+                if let player = live.player { PlayerView(player: player) }
+                if !live.isPlaying {
                     CameraTile(name: camera.name, image: live.image, imageDate: live.imageDate, event: nil, message: live.message)
                 }
             }
             .aspectRatio(16 / 9, contentMode: .fit)
-            Label(live.status, systemImage: live.player == nil ? "photo" : "dot.radiowaves.left.and.right")
+            Label(live.status, systemImage: live.isPlaying ? "dot.radiowaves.left.and.right" : "photo")
                 .font(.subheadline).foregroundStyle(.secondary)
                 .accessibilityIdentifier("live-status")
             Spacer()
@@ -87,20 +87,26 @@ final class LiveModel: ObservableObject {
     @Published private(set) var image: UIImage?
     @Published private(set) var imageDate: Date?
     @Published private(set) var message: String?
-    @Published private(set) var status = "Connecting…"
+    @Published private(set) var isPlaying = false
+    @Published private var pictureStatus = "Connecting…"
+    var status: String { isPlaying ? "Live video" : pictureStatus }
 
     func run(_ settings: AppSettings, _ camera: CameraSetup) async {
         if let old = SharedStore.latestImage(camera: camera.entityID) {
             image = UIImage(data: old.data)
             imageDate = old.date
         }
-        if camera.canStream, await playVideo(settings, camera) { return }
-        await showPictures(settings, camera)
+        // Pictures appear straight away, and stop once video takes over.
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.showPictures(settings, camera) }
+            if camera.canStream, await playVideo(settings, camera) { group.cancelAll() }
+        }
     }
 
     func stop() {
         player?.pause()
         player = nil
+        isPlaying = false
     }
 
     private func playVideo(_ settings: AppSettings, _ camera: CameraSetup) async -> Bool {
@@ -114,34 +120,36 @@ final class LiveModel: ObservableObject {
             let player = AVPlayer(url: url)
             player.isMuted = true
             player.allowsExternalPlayback = true
+            self.player = player
             player.play()
             // Home Assistant needs a few seconds to start a stream.
-            for _ in 0..<40 {
+            for _ in 0..<60 {
                 try await Task.sleep(nanoseconds: 500_000_000)
-                if player.currentItem?.status == .failed { return false }
-                if player.timeControlStatus == .playing, player.currentTime().seconds > 0 {
-                    self.player = player
-                    status = "Live video"
+                if player.currentItem?.status == .failed { break }
+                if player.timeControlStatus == .playing {
+                    isPlaying = true
                     return true
                 }
             }
-            player.pause()
         } catch {}
-        return Task.isCancelled
+        stop()
+        return false
     }
 
     private func showPictures(_ settings: AppSettings, _ camera: CameraSetup) async {
         let client = HAClient(server: settings.server)
         while !Task.isCancelled {
             do {
-                image = UIImage(data: try await client.snapshot(camera, width: 1280))
+                let picture = try await client.snapshot(camera, width: 1280)
+                if Task.isCancelled { return }
+                image = UIImage(data: picture)
                 imageDate = Date()
                 message = nil
-                status = "Live pictures, about one a second"
+                pictureStatus = "Live pictures, about one a second"
             } catch {
                 if Task.isCancelled { return }
                 message = error.localizedDescription
-                status = "Trying again…"
+                pictureStatus = "Trying again…"
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
             }
             try? await Task.sleep(nanoseconds: 1_000_000_000)

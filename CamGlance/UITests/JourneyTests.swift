@@ -43,9 +43,12 @@ final class JourneyTests: XCTestCase {
         sleep(3)
         shot("3-cameras")
         door.tap()
-        let playing = app.staticTexts["Live video"].waitForExistence(timeout: 60)
+        // Pictures come first, then video takes over.
+        let pictures = app.staticTexts["Live pictures, about one a second"].waitForExistence(timeout: 15)
+        shot("4-pictures")
+        let playing = app.staticTexts["Live video"].waitForExistence(timeout: 40)
         shot("4-live")
-        XCTAssertTrue(playing, "video never started")
+        XCTAssertTrue(pictures || playing, "neither pictures nor video appeared")
 
         app.tabBars.buttons["Events"].tap()
         XCTAssertTrue(app.staticTexts["Doorbell rang"].firstMatch.waitForExistence(timeout: 30))
@@ -59,6 +62,7 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Front Door Visitor"].waitForExistence(timeout: 10))
         shot("9-alerts")
         XCTAssertFalse(passwordPromptSeen, "iOS offered to save the token")
+        XCTAssertTrue(playing, "video never started")
     }
 
     func testDriveModeAlerts() throws {
